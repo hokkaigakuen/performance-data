@@ -25,13 +25,23 @@ main{max-width:1360px;margin:auto;padding:22px clamp(12px,3vw,32px) 40px}
 .chart{height:270px}
 @media(max-width:600px){.chart{height:300px}.panel{overflow:hidden}.filters input,.filters select{min-width:0;flex:1}.cards{gap:8px}.metric .value{font-size:22px}.filterbar>div{align-items:stretch!important}.filterbar input,.filterbar select{width:100%;min-width:0!important}.filterbar button{width:100%}}
 .axis-guide{display:flex;flex-wrap:wrap;gap:4px 15px;margin-top:7px;color:var(--muted);font-size:12px;font-weight:600}.auth-overlay{position:fixed;inset:0;background:#071326b8;z-index:9999;display:none;place-items:center;padding:20px}.auth-box{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(360px,100%);box-shadow:0 20px 60px #0004}.auth-box input{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);margin:10px 0}
-.pitch-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 15px;margin:12px auto 4px;font-size:12px;color:var(--ink)}.pitch-legend .legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pitch-legend .legend-dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex-shrink:0}.pitch-legend .legend-empty{color:var(--muted)}</style></head><body>
+.pitch-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 15px;margin:12px auto 4px;font-size:12px;color:var(--ink)}.pitch-legend .legend-item{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.pitch-legend .legend-dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex-shrink:0}.pitch-legend .legend-empty{color:var(--muted)}
+.person-suggestion{display:block;width:100%;padding:9px 11px;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.person-suggestion:last-child{border-bottom:0}
+.person-suggestion:hover,.person-suggestion[aria-selected="true"]{background:var(--blue2);color:var(--blue)}
+@media(max-width:600px){.person-autocomplete{width:100%}.person-autocomplete input{width:100%}}
+</style></head><body>
 <header><div class="brand"><div><h1>HGU-Lab <span style="font-weight:400">/ PERFORMANCE</span></h1><p>PLAYER DEVELOPMENT · DATA VISUALIZATION</p></div></div>
 <div class="header-actions"><button class="btn header" id="authBtn">Googleログイン</button><span id="authState" style="color:#d4e4ff;font-size:11px;align-self:center">未ログイン</span><button class="btn header" id="darkBtn">◐ 表示切替</button><button class="btn header" onclick="document.getElementById('uploadArea').scrollIntoView({behavior:'smooth'})">＋ データ取込</button></div></header>
 <main><div class="intro"><div><h2>パフォーマンスデータ</h2><p>計測データを通して、選手の現在地と成長の変化を捉える。</p></div><span class="tag">FIREBASE CONNECTED</span></div>
 <div class="panel filterbar" id="globalFilters" style="margin-bottom:16px;padding:14px">
 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-<div><label for="personFilter" style="display:block;font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">名前</label><select id="personFilter" style="min-width:180px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)"></select></div>
+<div class="person-autocomplete" style="position:relative;min-width:220px">
+<label for="personSearch" style="display:block;font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">名前</label>
+<input id="personSearch" type="text" autocomplete="off" placeholder="選手名を入力・検索" aria-label="選手名を入力して候補から選択" aria-controls="personSuggestions" aria-expanded="false" style="width:100%;min-width:180px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)">
+<div id="personSuggestions" role="listbox" style="display:none;position:absolute;top:100%;left:0;right:0;z-index:50;max-height:240px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);margin-top:4px"></div>
+<select id="personFilter" aria-hidden="true" tabindex="-1" style="display:none"></select>
+</div>
 <div><label for="dateFrom" style="display:block;font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">日付（開始）</label><input type="date" id="dateFrom" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)"></div>
 <div><label for="dateTo" style="display:block;font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px">日付（終了）</label><input type="date" id="dateTo" style="padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)"></div>
 <button class="btn" id="clearFilters" style="align-self:end">条件クリア</button>
@@ -90,7 +100,15 @@ function rowName(r){return String(r.__personName??r["選手名"]??"").trim()}
 function rowDate(r,kind){return dateValue(r.Date??r["日付"]??r.date)}
 function filteredData(kind){let rows=data[kind]||[],person=$("personFilter")?.value||"",from=$("dateFrom")?.value,to=$("dateTo")?.value;
 return rows.filter(r=>{let nm=rowName(r);if(person!=="ALL"&&person!==""&&nm!==person)return false;let d=rowDate(r,kind);if(from&&(!d||d<new Date(from+"T00:00:00")))return false;if(to&&(!d||d>new Date(to+"T23:59:59")))return false;return true})}
-function syncPersonOptions(){let sel=$("personFilter");if(!sel)return;let old=sel.value;let names=[...new Set(Object.values(data).flat().map(rowName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));sel.innerHTML='<option value="">空欄／人ごとのMAX</option><option value="ALL">全員のデータ</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");if([...sel.options].some(o=>o.value===old))sel.value=old}
+function syncPersonOptions(){
+ let sel=$("personFilter");if(!sel)return;
+ let old=sel.value;
+ let names=[...new Set(Object.values(data).flat().map(rowName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
+ sel.innerHTML='<option value="">空欄／人ごとのMAX</option><option value="ALL">全員のデータ</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("");
+ if([...sel.options].some(o=>o.value===old))sel.value=old;else sel.value="";
+ const input=$("personSearch");
+ if(input&&!input.matches(":focus"))input.value=sel.value==="ALL"?"全員のデータ":(sel.value||"");
+}
 function maxPerPerson(rows,key){let g={};rows.forEach(r=>{let n=rowName(r)||"未設定";let v=num(r[key]);if(Number.isFinite(v))g[n]=Math.max(g[n]??-Infinity,v)});return Object.entries(g)}
 function colorFor(type){let palette=["#1769d2","#e4572e","#12a078","#8a55d7","#d59b00","#0891b2","#d9468f","#64748b"];let types=[...new Set(data.pitching.map(r=>r["Pitch Type"]||"不明"))];return palette[Math.max(0,types.indexOf(type))%palette.length]}
 function chartTheme(){let cs=getComputedStyle(document.body);return {grid:cs.getPropertyValue('--line').trim()||'#dce5ef',text:cs.getPropertyValue('--muted').trim()||'#64748b',ink:cs.getPropertyValue('--ink').trim()||'#17283d'}}
@@ -169,7 +187,42 @@ target.innerHTML="<thead><tr>"+header+"</tr></thead><tbody>"+rows.map((r,i)=>"<t
 target.querySelectorAll("[data-delete-kind]").forEach(btn=>btn.onclick=()=>{if(!analystMode)return;if(confirm("この1件のデータを削除します。よろしいですか？")){let k=btn.dataset.deleteKind,ix=Number(btn.dataset.rowIndex);window.performanceDelete?.(data[k][ix].__cloudId).catch(err=>alert(err.message))}});
 }
 function render(){enhancedRender()}
-$("personFilter").addEventListener("change",render);$("dateFrom").addEventListener("change",render);$("dateTo").addEventListener("change",render);$("clearFilters").onclick=()=>{$("personFilter").value="";$("dateFrom").value="";$("dateTo").value="";render()};
+// 選手名の入力候補。既存のpersonFilterを内部値として利用します。
+(function setupPersonAutocomplete(){
+ const input=$("personSearch"),select=$("personFilter"),list=$("personSuggestions");
+ if(!input||!select||!list)return;
+ let activeIndex=-1;
+ const choices=()=>[...select.options].map(o=>({value:o.value,label:o.textContent}));
+ const close=()=>{list.style.display="none";list.innerHTML="";input.setAttribute("aria-expanded","false");activeIndex=-1};
+ const choose=item=>{select.value=item.value;input.value=item.value==="ALL"?"全員のデータ":(item.value||"");close();render()};
+ const show=()=>{
+  const q=input.value.trim().toLocaleLowerCase().replace(/\s/g,"");
+  const matched=choices().filter(item=>!q||item.label.toLocaleLowerCase().replace(/\s/g,"").includes(q));
+  list.innerHTML="";
+  if(!matched.length){const empty=document.createElement("div");empty.textContent="該当する選手がいません";empty.style.cssText="padding:10px;color:var(--muted);font-size:12px";list.append(empty)}
+  else matched.slice(0,30).forEach((item,index)=>{
+   const button=document.createElement("button");button.type="button";button.className="person-suggestion";button.setAttribute("role","option");button.setAttribute("aria-selected",String(index===activeIndex));button.textContent=item.label;
+   button.addEventListener("mousedown",e=>e.preventDefault());button.addEventListener("click",()=>choose(item));list.append(button);
+  });
+  list.style.display="block";input.setAttribute("aria-expanded","true");
+ };
+ input.addEventListener("focus",show);
+ input.addEventListener("input",()=>{activeIndex=-1;show()});
+ input.addEventListener("keydown",e=>{
+  const buttons=[...list.querySelectorAll("button.person-suggestion")];
+  if(e.key==="ArrowDown"&&buttons.length){e.preventDefault();activeIndex=Math.min(activeIndex+1,buttons.length-1)}
+  else if(e.key==="ArrowUp"&&buttons.length){e.preventDefault();activeIndex=Math.max(activeIndex-1,0)}
+  else if(e.key==="Enter"){const b=buttons[activeIndex>=0?activeIndex:0];if(b){e.preventDefault();b.click()}return}
+  else if(e.key==="Escape"){close();return}
+  else return;
+  buttons.forEach((b,i)=>b.setAttribute("aria-selected",String(i===activeIndex)));buttons[activeIndex].scrollIntoView({block:"nearest"});
+ });
+ input.addEventListener("blur",()=>setTimeout(()=>{close();input.value=select.value==="ALL"?"全員のデータ":(select.value||"")},120));
+ select.addEventListener("change",()=>{input.value=select.value==="ALL"?"全員のデータ":(select.value||"");render()});
+ document.addEventListener("click",e=>{if(!e.target.closest(".person-autocomplete"))close()});
+})();
+$("dateFrom").addEventListener("change",render);$("dateTo").addEventListener("change",render);
+$("clearFilters").onclick=()=>{$("personFilter").value="";$("personSearch").value="";$("dateFrom").value="";$("dateTo").value="";$("personSuggestions").style.display="none";render()};
 $("pitchTypeSelect").addEventListener("change",render);$("pitchMetricSelect").addEventListener("change",render);
 // Firebase認証は末尾のmoduleで管理する。
 window.setPerformanceAuth=(isAnalyst,label)=>{analystMode=isAnalyst;$("authState").textContent=label;$("authBtn").textContent=label==="未ログイン"?"Googleログイン":"ログアウト";render();renderPendingFiles();renderSavedFiles()};
